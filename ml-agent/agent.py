@@ -710,15 +710,19 @@ class MLAgent:
         except Exception as e:
             print(f"[MLE] Planner unreachable: {e} — using fallback")
         # Fallback: direct OpenAI call
-        resp = await self.client.chat.completions.create(
-            model="gpt-4o",
-            messages=[
-                {"role": "system", "content": SYSTEM_PROMPT},
-                {"role": "user", "content": payload},
-            ],
-            temperature=0.3, max_tokens=700,
-        )
-        return resp.choices[0].message.content.strip()
+        try:
+            resp = await self.client.chat.completions.create(
+                model="gpt-4o",
+                messages=[
+                    {"role": "system", "content": SYSTEM_PROMPT},
+                    {"role": "user", "content": payload},
+                ],
+                temperature=0.3, max_tokens=700,
+            )
+            return resp.choices[0].message.content.strip()
+        except Exception as e:
+            print(f"[MLE] Planner fallback OpenAI call failed: {e}")
+            return "1. Binary classification\n2. Impute missing values\n3. Encode categoricals\n4. XGBoost\n5. Watch for class imbalance"
 
     # ── Critic ────────────────────────────────────────────────────────────────
 
@@ -776,7 +780,7 @@ class MLAgent:
             f"CRITICAL PATH CONSTRAINT — copy these EXACTLY, do NOT change them:\n"
             f'  data_dir        = Path("{data_dir_str}")\n'
             f'  submission_path = Path("{sub_path_str}")\n'
-            f"This is a Windows machine. These are the real paths. Do NOT use /home or /tmp.\n"
+            f"These are Linux paths inside a Docker container. Use them exactly as shown.\n"
         )
         fe_section = (
             f"FEATURE ENGINEERING CODE (use this engineer() function exactly — do NOT simplify it):\n"
@@ -818,15 +822,19 @@ class MLAgent:
 
         if not code:
             # Fallback: direct OpenAI call
-            resp = await self.client.chat.completions.create(
-                model="gpt-4o",
-                messages=[
-                    {"role": "system", "content": SYSTEM_PROMPT},
-                    {"role": "user", "content": codegen_payload},
-                ],
-                temperature=0.1, max_tokens=4000,
-            )
-            code = resp.choices[0].message.content.strip()
+            try:
+                resp = await self.client.chat.completions.create(
+                    model="gpt-4o",
+                    messages=[
+                        {"role": "system", "content": SYSTEM_PROMPT},
+                        {"role": "user", "content": codegen_payload},
+                    ],
+                    temperature=0.1, max_tokens=4000,
+                )
+                code = resp.choices[0].message.content.strip()
+            except Exception as e:
+                print(f"[MLE] CodeGen fallback OpenAI call failed: {e}")
+                code = ""
 
         if code.startswith("```"):
             lines = code.splitlines()
@@ -1060,8 +1068,6 @@ print(f"Done. {{len(sub)}} predictions saved to {{submission_path}}")
     def _run_code(self, code: str) -> tuple[bool, str]:
         code_file = self.workdir / "solution.py"
         code_file.write_text(code, encoding="utf-8")
-        attempt_n = len(list(Path(r"C:/Users/PC4/Downloads/AgentX").glob("solution_attempt_*.py"))) + 1
-        Path(f"C:/Users/PC4/Downloads/AgentX/solution_attempt_{attempt_n}.py").write_text(code, encoding="utf-8")
         try:
             result = subprocess.run(
                 [sys.executable, str(code_file)],
