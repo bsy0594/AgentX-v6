@@ -1,0 +1,15 @@
+.env
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+catboost_info/
+logs/
+*.csv
+mle-bench-green/
+solution_attempt_*.py
+test_*.py
+debug_*.py
+accept_rules.py
+capture_errors.py
+last_solution.py
